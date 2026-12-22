@@ -305,6 +305,37 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_persistent_counters_survive_restart() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+
+        let model = test_model("gemini-helium", 2);
+        let model_counts = Arc::new(RwLock::new(HashMap::new()));
+
+        // Two spent requests write through to `model_daily_usage`.
+        RateLimiter::increment_counter_persistent(&pool, "gemini-helium", &model_counts).await;
+        RateLimiter::increment_counter_persistent(&pool, "gemini-helium", &model_counts).await;
+
+        let today = RateLimiter::today_la().format("%Y-%m-%d").to_string();
+        let persisted = crate::db::load_model_daily_usage(&pool, &today).await;
+        assert_eq!(persisted.get("gemini-helium"), Some(&2));
+
+        // Simulated restart: fresh in-memory state reloads the persisted
+        // counters and blocks at the daily limit.
+        let fresh_counts = Arc::new(RwLock::new(HashMap::new()));
+        let fresh_reset_day: Arc<RwLock<Option<NaiveDate>>> = Arc::new(RwLock::new(None));
+        let allowed = RateLimiter::check_rate_limit_persistent(
+            &model,
+            &pool,
+            &fresh_counts,
+            &fresh_reset_day,
+        )
+        .await;
+        assert!(!allowed);
+        assert_eq!(fresh_counts.read().await.get("gemini-helium"), Some(&2));
+    }
+
+    #[tokio::test]
     async fn test_daily_reset_clears_counters() {
         let model_counts = Arc::new(RwLock::new(HashMap::new()));
         let last_reset_day = Arc::new(RwLock::new(None));

@@ -647,9 +647,11 @@ pub async fn run_model_pipeline(
             );
         }
 
-        // Check daily rate limit for candidate model
-        let allowed = crate::services::rate_limiter::RateLimiter::check_rate_limit(
+        // Check daily rate limit for candidate model (persistent: reloads
+        // from `model_daily_usage` on LA day rollover)
+        let allowed = crate::services::rate_limiter::RateLimiter::check_rate_limit_persistent(
             &model,
+            &app.db,
             &app.model_counts,
             &app.last_reset_day,
         )
@@ -663,8 +665,10 @@ pub async fn run_model_pipeline(
             continue;
         }
 
-        // Increment candidate model's counter
-        crate::services::rate_limiter::RateLimiter::increment_counter(
+        // Increment candidate model's counter (persistent write-through to
+        // `model_daily_usage`, so a restart keeps the spent quota)
+        crate::services::rate_limiter::RateLimiter::increment_counter_persistent(
+            &app.db,
             &model.name,
             &app.model_counts,
         )
