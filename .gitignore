@@ -3,6 +3,9 @@
 *.db
 *.db-wal
 *.db-shm
+*.db.zst
+.env
+RELEASE_NOTES.md
 
 # Backup files
 *~

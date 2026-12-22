@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New flagship model `gemini-helium` (Gemini Helium; verified against the
+  live Gemini API model list and the official model page): 5 RPM,
+  250K TPM, 20 RPD, 1,048,576-token unified context window, priced at
+  $1.50 input / $7.50 output per 1M tokens (expensive tier). It supports
+  the full `minimal`–`xhigh` thinking range and heads its own fallback
+  chain via `gemini-4-hydrogen`; it also joins the `gemini-4-hydrogen`
+  chain at the same price tier. `auto` still resolves to
+  `gemini-3.5-flash-lite`.
+
+### Fixed
+
+- Daily RPD counters are now actually persisted during generation:
+  `run_model_pipeline` calls `check_rate_limit_persistent` /
+  `increment_counter_persistent` (write-through to `model_daily_usage`)
+  instead of the in-memory-only helpers, so the v1.11.0 restart-proof
+  quotas take effect in the pipeline (the production backup showed an
+  empty `model_daily_usage` table).
+- The `xhigh` raw-SSE path now prices runs with the active resolved
+  `ModelOption` passed in by the caller instead of looking up
+  `get_default_models()`, so custom `MODELS_CONFIG_PATH` catalogs bill
+  correctly.
+
 ## [1.11.0] - 2026-11-15
 
 ### Added
