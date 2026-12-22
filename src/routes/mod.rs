@@ -797,7 +797,9 @@ mod tests {
         assert!(validate_thinking_preference("gemini-3.8-flash", Minimal).is_err());
         assert!(validate_thinking_preference("gemini-3.6-flash", Minimal).is_ok());
         assert!(validate_thinking_preference("gemini-3-flash-preview", XHigh).is_err());
-        // Hydrogen is the only model accepting xhigh.
+        // Helium and Hydrogen accept xhigh; only Helium also takes minimal.
+        assert!(validate_thinking_preference("gemini-helium", XHigh).is_ok());
+        assert!(validate_thinking_preference("gemini-helium", Minimal).is_ok());
         assert!(validate_thinking_preference("gemini-4-hydrogen", XHigh).is_ok());
         assert!(validate_thinking_preference("gemini-4-hydrogen", Minimal).is_err());
         // "auto" delegates to the AUTO_MODEL matrix.

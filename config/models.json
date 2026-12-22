@@ -30,6 +30,16 @@
     "architecture": "Gemini"
   },
   {
+    "name": "gemini-helium",
+    "input_price_per_mtoken": 1.5,
+    "output_price_per_mtoken": 7.5,
+    "context_window": 1048576,
+    "rpm_limit": 5,
+    "tpm_limit": 250000,
+    "rpd_limit": 20,
+    "architecture": "Gemini"
+  },
+  {
     "name": "gemini-4-hydrogen",
     "input_price_per_mtoken": 1.5,
     "output_price_per_mtoken": 7.5,

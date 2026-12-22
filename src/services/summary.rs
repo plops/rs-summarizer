@@ -179,7 +179,8 @@ pub(crate) enum ResolvedThinking {
     /// A level `gemini-rust` can send directly via the builder.
     Named(InteractionThinkingLevel),
     /// `xhigh`, which `gemini-rust 2.0.0` cannot express: sent through the
-    /// raw SSE path in `generate_summary_xhigh` (`gemini-4-hydrogen` only).
+    /// raw SSE path in `generate_summary_xhigh` (`gemini-helium` and
+    /// `gemini-4-hydrogen`).
     XHigh,
 }
 
@@ -323,7 +324,7 @@ impl SummaryService {
         db_pool: &SqlitePool,
         identifier: i64,
         epoch: i64,
-        model_name: &str,
+        model: &ModelOption,
         payload: serde_json::Value,
         prompt_len: usize,
         start: std::time::Instant,
@@ -333,7 +334,7 @@ impl SummaryService {
 
         tracing::info!(
             identifier = identifier,
-            model = %model_name,
+            model = %model.name,
             "Starting xhigh summary generation via raw Interactions SSE"
         );
 
@@ -380,22 +381,9 @@ impl SummaryService {
                 .await?;
         }
 
-        let model = ModelOption {
-            name: model_name.to_string(),
-            input_price_per_mtoken: 0.0,
-            output_price_per_mtoken: 0.0,
-            context_window: 0,
-            rpm_limit: 0,
-            tpm_limit: 0,
-            rpd_limit: 0,
-            architecture: crate::state::ModelArchitecture::Gemini,
-        };
-        // Price the xhigh flagship run with its real catalog entry.
-        let model = crate::state::get_default_models()
-            .into_iter()
-            .find(|m| m.name == model_name)
-            .unwrap_or(model);
-        self.finalize_generation(&model, accumulated, prompt_len, start)
+        // Price the xhigh flagship run with the active catalog entry the
+        // caller resolved (honors custom MODELS_CONFIG_PATH catalogs).
+        self.finalize_generation(model, accumulated, prompt_len, start)
     }
 
     /// Validates transcript length and generates a summary via Gemini.
@@ -471,7 +459,7 @@ impl SummaryService {
         }
 
         // Named Gemini thinking levels go through the builder, while
-        // `xhigh` on gemini-4-hydrogen needs the raw SSE path below
+        // `xhigh` (Gemini Helium / Hydrogen) needs the raw SSE path below
         // (gemini-rust 2.0.0 has no XHigh variant). Anything else sends no
         // level so the provider chooses its own default. Gemini 2.5 retains
         // its separate, numeric budget API outside the Interactions API.
@@ -554,7 +542,7 @@ impl SummaryService {
                     db_pool,
                     identifier,
                     epoch,
-                    &model.name,
+                    model,
                     payload,
                     prompt.len(),
                     start,
@@ -1066,10 +1054,23 @@ mod tests {
             effective_thinking_level("gemma-4-31b-it", ThinkingPreference::Low),
             Omitted
         );
-        // xhigh only survives on hydrogen; Gemini 3.x clamps it to high.
+        // xhigh only survives on helium/hydrogen; Gemini 3.x clamps to high.
+        assert_eq!(
+            effective_thinking_level("gemini-helium", ThinkingPreference::XHigh),
+            XHigh
+        );
         assert_eq!(
             effective_thinking_level("gemini-4-hydrogen", ThinkingPreference::XHigh),
             XHigh
+        );
+        // Helium carries minimal natively (Hydrogen clamps it to low).
+        assert_eq!(
+            effective_thinking_level("gemini-helium", ThinkingPreference::Minimal),
+            Named(InteractionThinkingLevel::Minimal)
+        );
+        assert_eq!(
+            effective_thinking_level("gemini-helium", ThinkingPreference::Auto),
+            Omitted
         );
         assert_eq!(
             effective_thinking_level("gemini-3.6-flash", ThinkingPreference::XHigh),

@@ -119,13 +119,18 @@ External downloads are the flakiest part of the pipeline. Confinement:
 
 Persisted per summary (`thinking_level`, migration `006`, widened to
 `xhigh` by `011`). The capability table `supported_thinking_levels` in
-`src/state.rs` replaces string-prefix checks: `gemini-4-hydrogen` supports
-`low..xhigh`, `gemini-3.8-flash` supports `low..high` (no `minimal`),
+`src/state.rs` replaces string-prefix checks: `gemini-helium` supports
+`minimal..xhigh`, `gemini-4-hydrogen` supports `low..xhigh`,
+`gemini-3.8-flash` supports `low..high` (no `minimal`),
 `3.6/3.5-lite/3.1-lite/3-flash-preview` support `minimal..high`, everything
 else only `auto`. `effective_thinking_level` (`src/services/summary.rs`)
 clamps across generations so a fallback never fails with HTTP 400
-(`xhigh → high`, `minimal → low`); `xhigh` on hydrogen streams through a
-raw SSE call because `gemini-rust 2.0.0` has no `XHigh` variant.
+(`xhigh → high`, `minimal → low`); `xhigh` on Helium/Hydrogen streams
+through a raw SSE call because `gemini-rust 2.0.0` has no `XHigh` variant.
+Search grounding and URL context stay enabled for Gemini models including
+Helium: the official model page lists both as supported (the AI Studio
+`Search grounding: 0 / 0` quota line for Gemini 3 and newer only means no
+separate free tool quota is shown there, not that the API rejects it).
 
 ## 6. HN Article Fetch (SSRF)
 

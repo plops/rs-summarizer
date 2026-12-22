@@ -126,8 +126,21 @@ fn is_model_overloaded(error: &SummaryError) -> bool {
 /// chain: their 16K TPM cap makes them unsuitable as automatic fallbacks.
 pub(crate) fn get_fallback_chain(model_name: &str) -> Vec<&str> {
     match model_name {
+        "gemini-helium" => vec![
+            "gemini-helium",
+            "gemini-4-hydrogen",
+            "gemini-3.8-flash",
+            "gemini-3.6-flash",
+            "gemini-3-flash-preview",
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
+            "gemini-2.5-flash-lite",
+            "hetzner-qwen-3.8-27b",
+            "hetzner-qwen-3.6-35b",
+        ],
         "gemini-4-hydrogen" => vec![
             "gemini-4-hydrogen",
+            "gemini-helium",
             "gemini-3.8-flash",
             "gemini-3.6-flash",
             "gemini-3-flash-preview",
@@ -1175,11 +1188,29 @@ mod tests {
 
     #[test]
     fn test_get_fallback_chain_new_models() {
+        let chain_helium = get_fallback_chain("gemini-helium");
+        assert_eq!(
+            chain_helium,
+            vec![
+                "gemini-helium",
+                "gemini-4-hydrogen",
+                "gemini-3.8-flash",
+                "gemini-3.6-flash",
+                "gemini-3-flash-preview",
+                "gemini-3.5-flash-lite",
+                "gemini-3.1-flash-lite",
+                "gemini-2.5-flash-lite",
+                "hetzner-qwen-3.8-27b",
+                "hetzner-qwen-3.6-35b",
+            ]
+        );
+
         let chain_hydrogen = get_fallback_chain("gemini-4-hydrogen");
         assert_eq!(
             chain_hydrogen,
             vec![
                 "gemini-4-hydrogen",
+                "gemini-helium",
                 "gemini-3.8-flash",
                 "gemini-3.6-flash",
                 "gemini-3-flash-preview",
@@ -1231,6 +1262,7 @@ mod tests {
     fn test_gemini_chains_include_all_hetzner_models() {
         let hetzner_models = vec!["hetzner-qwen-3.8-27b", "hetzner-qwen-3.6-35b"];
         for gemini_model in &[
+            "gemini-helium",
             "gemini-4-hydrogen",
             "gemini-3.6-flash",
             "gemini-3-flash-preview",
@@ -1349,6 +1381,18 @@ mod tests {
         // xhigh on hydrogen clamps to high on Gemini 3.x: still a downgrade.
         assert!(fallback_downgrades_thinking_level(
             "gemini-4-hydrogen",
+            "gemini-3.6-flash",
+            ThinkingPreference::XHigh
+        ));
+        // Helium and Hydrogen both carry xhigh natively: no downgrade.
+        assert!(!fallback_downgrades_thinking_level(
+            "gemini-helium",
+            "gemini-4-hydrogen",
+            ThinkingPreference::XHigh
+        ));
+        // Helium xhigh clamps to high on Gemini 3.x: a downgrade.
+        assert!(fallback_downgrades_thinking_level(
+            "gemini-helium",
             "gemini-3.6-flash",
             ThinkingPreference::XHigh
         ));

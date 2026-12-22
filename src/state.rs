@@ -71,6 +71,14 @@ impl ModelOption {
 /// Replaces string-prefix checks such as `starts_with("gemini-3.")`. Models
 /// not listed here (Gemini 2.5, Gemma, Hetzner) reject `thinking_level` in
 /// the Interactions API and therefore only support `Auto` (send nothing).
+const HELIUM_THINKING_LEVELS: &[ThinkingPreference] = &[
+    ThinkingPreference::Auto,
+    ThinkingPreference::Minimal,
+    ThinkingPreference::Low,
+    ThinkingPreference::Medium,
+    ThinkingPreference::High,
+    ThinkingPreference::XHigh,
+];
 const HYDROGEN_THINKING_LEVELS: &[ThinkingPreference] = &[
     ThinkingPreference::Auto,
     ThinkingPreference::Low,
@@ -100,6 +108,7 @@ pub fn supported_thinking_levels(model_name: &str) -> &'static [ThinkingPreferen
         return supported_thinking_levels(crate::tasks::AUTO_MODEL);
     }
     match model_name.to_ascii_lowercase().as_str() {
+        "gemini-helium" => HELIUM_THINKING_LEVELS,
         "gemini-4-hydrogen" => HYDROGEN_THINKING_LEVELS,
         "gemini-3.8-flash" => FLASH_THINKING_LEVELS,
         "gemini-3.6-flash"
@@ -111,14 +120,14 @@ pub fn supported_thinking_levels(model_name: &str) -> &'static [ThinkingPreferen
 }
 
 /// Returns the highest supported thinking level for `model_name`
-/// (`XHigh` for `gemini-4-hydrogen`, `High` for Gemini 3.x / `auto`,
-/// `Auto` for everything else).
+/// (`XHigh` for `gemini-helium` / `gemini-4-hydrogen`, `High` for
+/// Gemini 3.x / `auto`, `Auto` for everything else).
 pub fn default_thinking_level(model_name: &str) -> ThinkingPreference {
     if model_name.eq_ignore_ascii_case("auto") {
         return default_thinking_level(crate::tasks::AUTO_MODEL);
     }
     match model_name.to_ascii_lowercase().as_str() {
-        "gemini-4-hydrogen" => ThinkingPreference::XHigh,
+        "gemini-helium" | "gemini-4-hydrogen" => ThinkingPreference::XHigh,
         "gemini-3.8-flash"
         | "gemini-3.6-flash"
         | "gemini-3.5-flash-lite"
@@ -205,6 +214,17 @@ pub fn get_default_models() -> Vec<ModelOption> {
             rpm_limit: 15,
             tpm_limit: 250_000,
             rpd_limit: 500,
+            architecture: ModelArchitecture::Gemini,
+        },
+        // Gemini Helium (newest flagship, succeeds Hydrogen; minimal..xhigh)
+        ModelOption {
+            name: "gemini-helium".to_string(),
+            input_price_per_mtoken: 1.50,
+            output_price_per_mtoken: 7.50,
+            context_window: 1_048_576,
+            rpm_limit: 5,
+            tpm_limit: 250_000,
+            rpd_limit: 20,
             architecture: ModelArchitecture::Gemini,
         },
         // Gemini 4 Hydrogen (xhigh-capable flagship)
@@ -380,6 +400,17 @@ mod model_checks {
     fn test_updated_model_limits() {
         let models = get_default_models();
 
+        // Verify Gemini Helium limits (newest flagship, AI Studio quotas)
+        let helium = models.iter().find(|m| m.name == "gemini-helium").unwrap();
+        assert_eq!(helium.rpm_limit, 5);
+        assert_eq!(helium.rpd_limit, 20);
+        assert_eq!(helium.tpm_limit, 250_000);
+        assert_eq!(helium.context_window, 1_048_576);
+        assert_eq!(helium.input_price_per_mtoken, 1.50);
+        assert_eq!(helium.output_price_per_mtoken, 7.50);
+        assert_eq!(helium.architecture, ModelArchitecture::Gemini);
+        assert!(helium.is_expensive());
+
         // Verify Gemini 4 Hydrogen limits (xhigh-capable flagship)
         let hydrogen = models
             .iter()
@@ -453,8 +484,8 @@ mod model_checks {
                 removed
             );
         }
-        // The catalog holds auto + 11 concrete models.
-        assert_eq!(models.len(), 12);
+        // The catalog holds auto + 12 concrete models.
+        assert_eq!(models.len(), 13);
     }
 
     #[test]
@@ -462,6 +493,10 @@ mod model_checks {
         use crate::models::ThinkingPreference;
         use ThinkingPreference::*;
 
+        assert_eq!(
+            supported_thinking_levels("gemini-helium"),
+            &[Auto, Minimal, Low, Medium, High, XHigh]
+        );
         assert_eq!(
             supported_thinking_levels("gemini-4-hydrogen"),
             &[Auto, Low, Medium, High, XHigh]
@@ -508,6 +543,10 @@ mod model_checks {
     #[test]
     fn test_default_thinking_level_is_highest_supported() {
         use crate::models::ThinkingPreference;
+        assert_eq!(
+            default_thinking_level("gemini-helium"),
+            ThinkingPreference::XHigh
+        );
         assert_eq!(
             default_thinking_level("gemini-4-hydrogen"),
             ThinkingPreference::XHigh
