@@ -16,6 +16,18 @@ gespeicherter Titel löscht die Zählung. Der Release-Guard
 (`release.yml`, `README.md`) schützt nun zusätzlich Migration `012`.
 Release `v1.13.0` per `scripts/release.sh` erstellt, nach `origin` gepusht
 und per API belegt (Notes über den drei Artefakten, Workflow `success`).
+
+## Nachtrag 2: Release 1.13.1 (2026-12-23) — yt-dlp-Pipes
+
+Der Produktiv-Journal zeigte das eigentliche Titel-/Transkript-Problem:
+`run_uvx` startete yt-dlp ohne `Stdio::piped`, der Kindprozess erbte das
+Service-Stdio (Journal-Zeilen unter fremder PID) und `wait_with_output`
+fing nichts ein — jeder aufrufbasierte Befehl scheiterte mit leerer
+Ausgabe (Regression aus dem `run_uvx`-Rewrite in `v1.11.0`, belegt durch
+leere Fehler-Details wie `title fetch failed: `). Fix in neuem
+`run_command` plus Regressionstest (fällt auf altem Code, besteht mit
+Fix). Release `v1.13.1` erstellt, gepusht und per API belegt (Notes über
+den drei Artefakten, Workflow `success`).
 Hinweis: Die Container-Umgebung vergaß zwischenzeitlich die per `apt-get`
 installierten Pakete (`zstd`, `sqlite3`, `libssl-dev`) — sie wurden erneut
 installiert; für reproduzierbare Builds gehören sie ins Dockerfile (Abschnitt 4).
