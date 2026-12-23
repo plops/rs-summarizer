@@ -1,4 +1,26 @@
-# Walkthrough: Modell-Update, Titel-Backfill-Auswertung & Release 1.12.0 (2026-12-22)
+# Walkthrough: Modell-Update, Titel-Backfill-Auswertung & Releases 1.12.0/1.13.0 (2026-12-22/23)
+
+## Nachtrag: Release 1.13.0 (2026-12-23) — yt-dlp-EJS & Titel-Backoff
+
+Auf dem Produktiv-Host zeigte sich, dass YouTube JS-Challenges serverseitig
+löst und ohne die EJS-Remote-Komponente Formate fehlen (`n challenge solving
+failed`, SABR-only-Fallbacks) — sogar reine Titel-Abrufe scheitern dann.
+Alle drei yt-dlp-Aufrufe erhalten seit Commit `6a3623b` standardmäßig
+`--remote-components ejs:github` (per `YTDLP_REMOTE_COMPONENTS` übersteuerbar).
+Gleichzeitig verbrannte der Backfill-Worker täglich Budget an dauerhaft
+scheiternden URLs (z. B. private Videos) auf einer markierten Host-IP.
+Seit Commit `c1d9902` zählt `title_backfill_failures` (Migration `012`)
+Fehlversuche pro URL; `fetch_untitled_urls` blendet URLs innerhalb ihres
+quadratischen Fensters (`n²` Tage nach `n` Fehlern, max. 30 Tage) aus, ein
+gespeicherter Titel löscht die Zählung. Der Release-Guard
+(`release.yml`, `README.md`) schützt nun zusätzlich Migration `012`.
+Release `v1.13.0` per `scripts/release.sh` erstellt, nach `origin` gepusht
+und per API belegt (Notes über den drei Artefakten, Workflow `success`).
+Hinweis: Die Container-Umgebung vergaß zwischenzeitlich die per `apt-get`
+installierten Pakete (`zstd`, `sqlite3`, `libssl-dev`) — sie wurden erneut
+installiert; für reproduzierbare Builds gehören sie ins Dockerfile (Abschnitt 4).
+
+---
 
 Dieser Walkthrough beschreibt, was im Update vom 22.12.2026 exakt implementiert
 und behoben wurde, welche Architektur- und Designentscheidungen dahinterstehen,
