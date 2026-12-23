@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- yt-dlp subprocess output is piped again (`run_command` in
+  `src/services/transcript.rs`): since the `run_uvx` rewrite the child
+  inherited the service's stdio, so `wait_with_output` captured nothing
+  and every capture-based call (`--list-subs`, `--print title`) failed
+  with empty output — visible in the journal as yt-dlp lines under the
+  child's PID plus empty error details. A regression test pins the
+  piping.
+
 ## [1.13.0] - 2026-12-23
 
 ### Added

@@ -1,5 +1,6 @@
 use std::net::ToSocketAddrs;
 use std::path::PathBuf;
+use std::process::Stdio;
 use tokio::process::Command;
 use tracing;
 
@@ -597,9 +598,25 @@ async fn run_uvx(
     action: &str,
     cmd_str: &str,
 ) -> Result<std::process::Output, TranscriptError> {
+    run_command("uvx", args, action, cmd_str).await
+}
+
+/// Runs `program` with piped stdout/stderr, killing the child on timeout or
+/// abort. Pipes are mandatory: without them the child inherits the service's
+/// stdio (visible in the journal under the child's PID) while
+/// `wait_with_output` captures nothing, so every capture-based call
+/// (`--list-subs`, `--print title`) fails with empty output.
+async fn run_command(
+    program: &str,
+    args: &[String],
+    action: &str,
+    cmd_str: &str,
+) -> Result<std::process::Output, TranscriptError> {
     let timeout_secs = ytdlp_timeout_secs();
-    let child = Command::new("uvx")
+    let child = Command::new(program)
         .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .kill_on_drop(true)
         .spawn()
         .map_err(|e| {
@@ -643,6 +660,33 @@ impl Drop for TempFileGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn test_run_command_captures_stdout_and_stderr() {
+        let _guard = ENV_MUTEX.lock().unwrap();
+        let out = run_command(
+            "echo",
+            &["hello-capture".to_string()],
+            "echo",
+            "echo hello-capture",
+        )
+        .await
+        .unwrap();
+        assert!(out.status.success());
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "hello-capture");
+
+        // A failing command still yields its stderr through the pipes.
+        let out = run_command(
+            "ls",
+            &["/nonexistent-dir-rs-summarizer".to_string()],
+            "ls",
+            "ls /nonexistent-dir-rs-summarizer",
+        )
+        .await
+        .unwrap();
+        assert!(!out.status.success());
+        assert!(!String::from_utf8_lossy(&out.stderr).trim().is_empty());
+    }
 
     #[test]
     fn test_pick_best_language_orig_preferred() {
