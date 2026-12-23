@@ -108,6 +108,7 @@ impl TranscriptService {
         let mut args = base_uvx_args();
         args.extend(cookie_args());
         args.extend(extractor_args());
+        args.extend(remote_components_args());
         args.push("--list-subs".to_string());
         args.push(url.to_string());
 
@@ -185,6 +186,7 @@ impl TranscriptService {
         let mut args = base_uvx_args();
         args.extend(cookie_args());
         args.extend(extractor_args());
+        args.extend(remote_components_args());
         args.extend([
             "--no-playlist".to_string(),
             "--skip-download".to_string(),
@@ -230,6 +232,7 @@ impl TranscriptService {
         let mut args = base_uvx_args();
         args.extend(cookie_args());
         args.extend(extractor_args());
+        args.extend(remote_components_args());
         args.extend([
             "--write-sub".to_string(),
             "--write-auto-sub".to_string(),
@@ -510,6 +513,23 @@ fn extractor_args() -> Vec<String> {
     }
 
     args
+}
+
+/// Returns the `--remote-components` argument for yt-dlp's Embedded JS (EJS)
+/// challenge solver. YouTube increasingly requires server-side JS challenge
+/// solving; without the EJS remote component (`ejs:github`, the yt-dlp
+/// recommendation) format URLs go missing ("n challenge solving failed",
+/// SABR-only fallbacks) and even metadata calls can fail. Overridable via
+/// `YTDLP_REMOTE_COMPONENTS`; an empty value disables the flag entirely.
+fn remote_components_args() -> Vec<String> {
+    let value =
+        std::env::var("YTDLP_REMOTE_COMPONENTS").unwrap_or_else(|_| "ejs:github".to_string());
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        Vec::new()
+    } else {
+        vec!["--remote-components".to_string(), trimmed.to_string()]
+    }
 }
 
 /// Returns the cookie arguments for yt-dlp.
@@ -799,6 +819,24 @@ en-orig  English (Original)      vtt, ttml, srv3, srv2, srv1, json3
         let args = base_uvx_args();
         assert_eq!(args, vec!["yt-dlp".to_string()]);
         unsafe { std::env::remove_var("DISABLE_POT_PROVIDER") };
+    }
+
+    #[test]
+    fn test_remote_components_args_default_custom_and_disabled() {
+        let _guard = ENV_MUTEX.lock().unwrap();
+        unsafe { std::env::remove_var("YTDLP_REMOTE_COMPONENTS") };
+        assert_eq!(
+            remote_components_args(),
+            vec!["--remote-components".to_string(), "ejs:github".to_string()]
+        );
+        unsafe { std::env::set_var("YTDLP_REMOTE_COMPONENTS", "ejs:npm") };
+        assert_eq!(
+            remote_components_args(),
+            vec!["--remote-components".to_string(), "ejs:npm".to_string()]
+        );
+        unsafe { std::env::set_var("YTDLP_REMOTE_COMPONENTS", "  ") };
+        assert!(remote_components_args().is_empty());
+        unsafe { std::env::remove_var("YTDLP_REMOTE_COMPONENTS") };
     }
 
     #[test]
