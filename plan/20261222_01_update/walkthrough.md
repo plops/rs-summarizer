@@ -268,11 +268,23 @@ flowchart LR
 Alle Gates liefen vor dem Release grün: `cargo fmt --all -- --check`,
 `cargo clippy --all-targets --all-features -- -D warnings`,
 `cargo test` (183 Lib-Tests plus Integrations- und Migrations-Tests;
-Browser-/Live-Tests bleiben `#[ignore]`) und `./scripts/release-check.sh`
-(lokale Commits sind dort als „ahead of origin“ erwartbar, bis der Push
-durch ist). Einzige Auffälligkeit ist eine vorbestehende Cargo-Warnung
+Browser-/Live-Tests bleiben `#[ignore]`) und `./scripts/release-check.sh`.
+Einzige Auffälligkeit ist eine vorbestehende Cargo-Warnung
 zur ungenutzten `vtt`-Abhängigkeit; sie stammt nicht aus diesem Update
 und wurde nicht angefasst.
+
+**Release durchgeführt (23.12.2026):** `./scripts/release.sh 1.12.0` lief
+erfolgreich — `## [Unreleased]` wurde zu `## [1.12.0] - 2026-12-23`,
+`Cargo.toml`/`Cargo.lock` stehen auf `1.12.0`, Commit
+`chore(release): release v1.12.0` und Tag `v1.12.0` sind erstellt und
+beide nach `origin` gepusht (`main` und Tag zeigen auf denselben Commit,
+per `git ls-remote` verifiziert). Der erste Push-Versuch scheiterte an
+den SSH-Rechten (`/root/.ssh/config` gehört `ubuntu`, `gh` fehlt);
+gelöst wurde es mit einem expliziten `GIT_SSH_COMMAND` auf den Key
+`tux_to_ghwol`. Der Tag-Push hat den Workflow `release.yml` ausgelöst;
+die Release-Seite mit den Notes über den Artefakten erscheint, sobald
+der Workflow-Build durch ist (prüfbar mit
+`gh release view v1.12.0` bzw. in der Web-UI unter Actions).
 
 ---
 
