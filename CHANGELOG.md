@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Quadratic per-URL backoff for the title backfill worker
+  (`title_backfill_failures`, migration `012`): after `n` consecutive
+  fetch failures a URL waits `n^2` days (capped at 30) instead of being
+  retried daily. Permanently failing URLs such as private videos stop
+  burning the daily yt-dlp budget and bot-reputation; a stored title
+  clears the record.
+
+### Fixed
+
+- All yt-dlp invocations now pass `--remote-components ejs:github`
+  (overridable via `YTDLP_REMOTE_COMPONENTS`, empty disables it):
+  without YouTube's Embedded JS challenge solver, format URLs go
+  missing (`n challenge solving failed`, SABR-only fallbacks) and even
+  title-only calls fail.
+
 ## [1.12.0] - 2026-12-23
 
 ### Added

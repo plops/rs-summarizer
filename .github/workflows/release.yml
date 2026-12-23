@@ -112,6 +112,7 @@ jobs:
           test -f staging/migrations/006_add_thinking_level.sql
           test -f staging/migrations/010_add_title.sql
           test -f staging/migrations/011_update_thinking_and_rpd_usage.sql
+          test -f staging/migrations/012_title_backfill_backoff.sql
 
           # Copy CHANGELOG.md for offline release-notes reference
           if [ -f CHANGELOG.md ]; then
@@ -175,6 +176,7 @@ jobs:
           tar tzf "$tar_name" | grep -Fx 'migrations/006_add_thinking_level.sql'
           tar tzf "$tar_name" | grep -Fx 'migrations/010_add_title.sql'
           tar tzf "$tar_name" | grep -Fx 'migrations/011_update_thinking_and_rpd_usage.sql'
+          tar tzf "$tar_name" | grep -Fx 'migrations/012_title_backfill_backoff.sql'
 
           # Clean up staging directory
           rm -rf staging

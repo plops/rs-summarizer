@@ -71,7 +71,8 @@ from `CHANGELOG.md` directly above the release artifacts on GitHub.
    (`body_path: RELEASE_NOTES.md`) above the artifacts.
 
 The `staging/` packaging also guards the schema contract: the release fails
-if `migrations/006_add_thinking_level.sql`,
-`migrations/010_add_title.sql`, or
-`migrations/011_update_thinking_and_rpd_usage.sql` are missing from the
+if any of `migrations/006_add_thinking_level.sql`,
+`migrations/010_add_title.sql`,
+`migrations/011_update_thinking_and_rpd_usage.sql`, or
+`migrations/012_title_backfill_backoff.sql` is missing from the
 archive.

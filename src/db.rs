@@ -381,16 +381,59 @@ pub async fn update_title_for_url(
 /// Distinct source URLs that still lack a title, oldest rows first.
 ///
 /// Each duplicate URL appears only once; rows without a URL (pasted
-/// transcripts) are skipped.
+/// transcripts) are skipped. URLs recorded in `title_backfill_failures`
+/// (migration 012) stay hidden until their quadratic backoff window
+/// (`failures^2` days, capped at 30) has passed, so permanently failing
+/// URLs cannot burn the daily budget or bot-reputation every day.
 pub async fn fetch_untitled_urls(db: &SqlitePool, limit: u32) -> Result<Vec<String>, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT original_source_link FROM summaries \
-         WHERE title = '' AND original_source_link != '' \
-         GROUP BY original_source_link ORDER BY MIN(identifier) LIMIT ?",
+        "SELECT s.original_source_link FROM summaries s \
+         LEFT JOIN title_backfill_failures f ON f.url = s.original_source_link \
+         WHERE s.title = '' AND s.original_source_link != '' \
+           AND (f.url IS NULL \
+                OR (julianday('now') - julianday(f.last_failure_day)) \
+                   >= min(f.failures * f.failures, 30)) \
+         GROUP BY s.original_source_link ORDER BY MIN(s.identifier) LIMIT ?",
     )
     .bind(limit)
     .fetch_all(db)
     .await
+}
+
+/// Backoff delay in whole days after `failures` consecutive title fetch
+/// failures: quadratic growth (1, 4, 9, ... days), capped at 30 days.
+/// Mirrors the `min(failures * failures, 30)` window in
+/// [`fetch_untitled_urls`].
+pub fn title_backoff_days(failures: u32) -> i64 {
+    const MAX_DAYS: i64 = 30;
+    (failures as i64)
+        .saturating_mul(failures as i64)
+        .min(MAX_DAYS)
+}
+
+/// Record one failed title fetch for `url`: bumps the consecutive-failure
+/// counter and stamps today (UTC). Best-effort persistence like
+/// [`record_model_daily_usage`]: the worker flow stays authoritative.
+pub async fn record_title_failure(db: &SqlitePool, url: &str) {
+    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    let _ = sqlx::query(
+        "INSERT INTO title_backfill_failures (url, failures, last_failure_day) \
+         VALUES (?, 1, ?) \
+         ON CONFLICT(url) DO UPDATE SET failures = failures + 1, \
+         last_failure_day = excluded.last_failure_day",
+    )
+    .bind(url)
+    .bind(&today)
+    .execute(db)
+    .await;
+}
+
+/// Clear the failure record after a title was stored for `url`.
+pub async fn clear_title_failures(db: &SqlitePool, url: &str) {
+    let _ = sqlx::query("DELETE FROM title_backfill_failures WHERE url = ?")
+        .bind(url)
+        .execute(db)
+        .await;
 }
 
 /// How many title fetches remain for `source` ("youtube"/"hackernews") today.
@@ -1200,6 +1243,66 @@ mod tests {
         assert_eq!(
             fetch_untitled_urls(&pool, 50).await.unwrap(),
             vec!["https://news.ycombinator.com/item?id=40000000".to_string()]
+        );
+    }
+
+    #[tokio::test]
+    async fn title_backoff_skips_failing_urls_until_window_passes() {
+        let pool = create_in_memory_db().await;
+        assert_eq!(title_backoff_days(0), 0);
+        assert_eq!(title_backoff_days(1), 1);
+        assert_eq!(title_backoff_days(2), 4);
+        assert_eq!(title_backoff_days(5), 25);
+        assert_eq!(title_backoff_days(6), 30);
+        assert_eq!(title_backoff_days(100), 30);
+
+        let url = "https://www.youtube.com/watch?v=backofftest01";
+        sqlx::query("INSERT INTO summaries (model, original_source_link) VALUES ('m', ?)")
+            .bind(url)
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            fetch_untitled_urls(&pool, 50).await.unwrap(),
+            vec![url.to_string()]
+        );
+
+        // One failure today hides the URL for its 1-day window.
+        record_title_failure(&pool, url).await;
+        assert!(fetch_untitled_urls(&pool, 50).await.unwrap().is_empty());
+
+        // An old failure is expired: the URL is listed again.
+        sqlx::query(
+            "UPDATE title_backfill_failures SET last_failure_day = '2020-01-01' WHERE url = ?",
+        )
+        .bind(url)
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            fetch_untitled_urls(&pool, 50).await.unwrap(),
+            vec![url.to_string()]
+        );
+
+        // Three failures need a 9-day window: yesterday's failure still hides it.
+        record_title_failure(&pool, url).await;
+        record_title_failure(&pool, url).await;
+        let yesterday = (chrono::Utc::now() - chrono::Duration::days(1))
+            .format("%Y-%m-%d")
+            .to_string();
+        sqlx::query("UPDATE title_backfill_failures SET last_failure_day = ? WHERE url = ?")
+            .bind(&yesterday)
+            .bind(url)
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(fetch_untitled_urls(&pool, 50).await.unwrap().is_empty());
+
+        // A stored title clears the record.
+        clear_title_failures(&pool, url).await;
+        assert_eq!(
+            fetch_untitled_urls(&pool, 50).await.unwrap(),
+            vec![url.to_string()]
         );
     }
 

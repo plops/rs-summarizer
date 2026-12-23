@@ -418,7 +418,8 @@ fn classify_title_url(url: &str) -> Option<&'static str> {
 /// per-source budgets. Returns `(youtube_titled, hn_titled)`.
 ///
 /// Every attempt consumes budget (success or failure) so persistently failing
-/// URLs cannot hammer the remotes; they are simply retried another day.
+/// URLs cannot hammer the remotes; failures are counted per URL and retried
+/// with quadratic backoff (`title_backfill_failures`, migration 012).
 pub async fn title_backfill_once(db_pool: &SqlitePool, app: &AppState, batch: u32) -> (u32, u32) {
     let urls = match db::fetch_untitled_urls(db_pool, batch).await {
         Ok(urls) => urls,
@@ -476,6 +477,7 @@ pub async fn title_backfill_once(db_pool: &SqlitePool, app: &AppState, batch: u3
                 match db::update_title_for_url(db_pool, url, &title).await {
                     Ok(rows) => {
                         tracing::info!(url = %url, rows = rows, title = %title, "Title backfill: titled");
+                        db::clear_title_failures(db_pool, url).await;
                         if source == TITLE_SOURCE_YOUTUBE {
                             yt_done += 1;
                         } else {
@@ -488,7 +490,8 @@ pub async fn title_backfill_once(db_pool: &SqlitePool, app: &AppState, batch: u3
                 }
             }
             Err(e) => {
-                tracing::warn!(url = %url, error = %e, "Title backfill: fetch failed, retry another day");
+                db::record_title_failure(db_pool, url).await;
+                tracing::warn!(url = %url, error = %e, "Title backfill: fetch failed, backing off");
             }
         }
     }
