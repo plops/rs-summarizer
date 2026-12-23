@@ -281,10 +281,14 @@ beide nach `origin` gepusht (`main` und Tag zeigen auf denselben Commit,
 per `git ls-remote` verifiziert). Der erste Push-Versuch scheiterte an
 den SSH-Rechten (`/root/.ssh/config` gehört `ubuntu`, `gh` fehlt);
 gelöst wurde es mit einem expliziten `GIT_SSH_COMMAND` auf den Key
-`tux_to_ghwol`. Der Tag-Push hat den Workflow `release.yml` ausgelöst;
-die Release-Seite mit den Notes über den Artefakten erscheint, sobald
-der Workflow-Build durch ist (prüfbar mit
-`gh release view v1.12.0` bzw. in der Web-UI unter Actions).
+`tux_to_ghwol`. Der Tag-Push hat den Workflow `release.yml` ausgelöst
+(Run 51239553972, `success`); das Release ist per öffentlicher API
+belegt: `v1.12.0` („rs-summarizer v1.12.0“, weder Draft noch Prerelease),
+dessen Body mit `## What's Changed in v1.12.0` plus den Changelog-Notes
+beginnt und **über** den drei Artefakten
+(`rs-summarizer-linux-amd64.tar.gz`, `rs-summarizer-chrome.zip`,
+`rs-summarizer-firefox.zip`) steht — genau wie `body_path:
+RELEASE_NOTES.md` es vorsieht.
 
 ---
 
